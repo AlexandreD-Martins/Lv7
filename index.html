@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="LavaCar Pro">
+    <title>LavaCar Pro - Gestão Completa</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- jsPDF & AutoTable para Geração de PDF dos Mensalistas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- Fonte Inter / SF Pro Style -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'media',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        ios: {
+                            blue: '#007AFF',
+                            green: '#34C759',
+                            red: '#FF3B30',
+                            orange: '#FF9500',
+                            purple: '#AF52DE',
+                            bgLight: '#F2F2F7',
+                            cardLight: '#FFFFFF',
+                            bgDark: '#000000',
+                            cardDark: '#1C1C1E',
+                            elevatedDark: '#2C2C2E'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ajustes específicos para experiência nativa iOS */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(80px + env(safe-area-inset-bottom));
+        }
+        input, select, textarea {
+            user-select: text;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .tab-bar {
+            padding-bottom: env(safe-area-inset-bottom);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .header-blur {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-sheet {
+            animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="bg-ios-bgLight dark:bg-ios-bgDark text-gray-900 dark:text-gray-100 font-sans antialiased transition-colors duration-200">
+
+    <!-- Toast Notification (Substitui alert()) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 w-11/12 max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Header Fixo Estilo iOS -->
+    <header class="sticky top-0 z-30 bg-ios-bgLight/85 dark:bg-ios-bgDark/85 header-blur border-b border-gray-200/70 dark:border-gray-800 px-4 py-3 flex items-center justify-between">
+        <div>
+            <p id="header-subtitle" class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Operação Diária</p>
+            <h1 id="header-title" class="text-2xl font-extrabold tracking-tight">Lançamentos</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <select id="month-filter" onchange="app.changeMonthFilter(this.value)" class="bg-white dark:bg-ios-cardDark text-sm font-semibold rounded-xl px-3 py-2 border border-gray-200 dark:border-gray-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-ios-blue">
+                <!-- Preenchido via JS -->
+            </select>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main id="app-content" class="max-w-2xl mx-auto px-4 pt-4 space-y-5">
+        <!-- Renderizado dinamicamente conforme a aba ativa -->
+    </main>
+
+    <!-- Modal / Bottom Sheet Reutilizável -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/50 z-40 hidden transition-opacity" onclick="app.closeModal()"></div>
+    <div id="modal-sheet" class="fixed bottom-0 left-0 right-0 z-50 hidden max-w-2xl mx-auto bg-white dark:bg-ios-cardDark rounded-t-3xl shadow-2xl border-t border-gray-200 dark:border-gray-800 max-h-[90vh] flex flex-col animate-sheet">
+        <div class="w-12 h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full mx-auto mt-3 mb-1"></div>
+        <div class="px-5 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+            <h3 id="modal-title" class="text-lg font-bold">Título</h3>
+            <button onclick="app.closeModal()" class="p-2 rounded-full bg-gray-100 dark:bg-ios-elevatedDark text-gray-600 dark:text-gray-300">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div id="modal-body" class="p-5 overflow-y-auto space-y-4 pb-8">
+            <!-- Formulário dinâmico -->
+        </div>
+    </div>
+
+    <!-- Bottom Tab Bar Estilo iOS -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/90 dark:bg-ios-cardDark/90 tab-bar border-t border-gray-200/80 dark:border-gray-800">
+        <div class="max-w-2xl mx-auto grid grid-cols-6 h-16">
+            <button onclick="app.switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-ios-blue">
+                <i data-lucide="car" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Início</span>
+            </button>
+            <button onclick="app.switchTab('mensalistas')" id="nav-mensalistas" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Mensalistas</span>
+            </button>
+            <button onclick="app.switchTab('equipe')" id="nav-equipe" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Equipe</span>
+            </button>
+            <button onclick="app.switchTab('estoque')" id="nav-estoque" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                <i data-lucide="package" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Estoque</span>
+            </button>
+            <button onclick="app.switchTab('servicos')" id="nav-servicos" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Serviços</span>
+            </button>
+            <button onclick="app.switchTab('admin')" id="nav-admin" class="nav-btn flex flex-col items-center justify-center gap-1 text-gray-400 dark:text-gray-500">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+                <span class="text-[10px] font-semibold">Admin</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        /**
+         * LavaCar Pro - Sistema de Gestão Completo para Estética Automotiva / Lava-Jato
+         * Arquivo único 100% autocontido com localStorage e geração de PDF.
+         */
+        const STORAGE_KEY = 'lavacar_pro_db_v1';
+
+        const app = {
+            currentTab: 'dashboard',
+            selectedMonth: new Date().toISOString().slice(0, 7),
+            selectedServicesForQuickWash: [],
+            isPromoActive: false,
+            promoPriceValue: '',
+            quickCarValue: '',
+            quickPlateValue: '',
+            expandedMonthlyClients: {},
+            data: {
+                services: [],       // { id, name, price }
+                washes: [],         // { id, date, month, clientNote, plate, services: [], total, isPromo }
+                monthlyClients: [], // { id, name, phone, document, entries: [{ id, date, month, carModel, plate, services: [], total, isPromo }] }
+                staff: [],          // { id, name, role }
+                staffPayments: [],  // { id, staffId, staffName, date, month, type: 'pagamento'|'adiantamento', description, amount }
+                products: [],       // { id, name, quantity, minQuantity, unitCost }
+                expenses: []        // { id, date, month, costType: 'fixo'|'variavel', category, description, amount }
+            },
+
+            init() {
+                this.loadData();
+                this.populateMonthFilter();
+                this.render();
+            },
+
+            loadData() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        this.data = Object.assign(this.data, parsed);
+                    } else {
+                        this.seedInitialData();
+                    }
+                } catch (e) {
+                    console.error('Erro ao carregar dados:', e);
+                    this.seedInitialData();
+                }
+            },
+
+            saveData() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+                } catch (e) {
+                    this.showToast('Erro ao salvar no dispositivo.', 'error');
+                }
+            },
+
+            seedInitialData() {
+                const currentMonth = this.selectedMonth;
+                const today = new Date().toISOString().slice(0, 10);
+
+                this.data = {
+                    services: [
+                        { id: 'srv-1', name: 'Lavagem Simples', price: 50.00 },
+                        { id: 'srv-2', name: 'Lavagem Completa + Cera', price: 80.00 },
+                        { id: 'srv-3', name: 'Higienização Interna', price: 180.00 },
+                        { id: 'srv-4', name: 'Lavagem de Motor', price: 70.00 },
+                        { id: 'srv-5', name: 'Polimento Comercial', price: 250.00 }
+                    ],
+                    washes: [
+                        {
+                            id: 'w-1',
+                            date: today,
+                            month: currentMonth,
+                            clientNote: 'Civic Prata',
+                            plate: 'ABC-1D23',
+                            services: [{ name: 'Lavagem Completa + Cera', price: 80.00 }],
+                            total: 80.00,
+                            isPromo: false
+                        }
+                    ],
+                    monthlyClients: [
+                        {
+                            id: 'mc-1',
+                            name: 'Transportadora Rápida Ltda',
+                            phone: '(51) 99999-1234',
+                            document: '12.345.678/0001-90',
+                            entries: [
+                                {
+                                    id: 'mce-1',
+                                    date: today,
+                                    month: currentMonth,
+                                    carModel: 'Fiat Fiorino',
+                                    plate: 'IJK-4E56',
+                                    services: [{ name: 'Lavagem Simples', price: 50.00 }],
+                                    total: 50.00,
+                                    isPromo: false
+                                }
+                            ]
+                        }
+                    ],
+                    staff: [
+                        { id: 'st-1', name: 'Carlos Eduardo', role: 'Lavador / Acabamento' }
+                    ],
+                    staffPayments: [
+                        {
+                            id: 'sp-1',
+                            staffId: 'st-1',
+                            staffName: 'Carlos Eduardo',
+                            date: today,
+                            month: currentMonth,
+                            type: 'pagamento',
+                            description: 'Diária + Comissão Sábado',
+                            amount: 120.00
+                        }
+                    ],
+                    products: [
+                        { id: 'pr-1', name: 'Shampoo Automotivo Neutro 5L', quantity: 2, minQuantity: 1, unitCost: 65.00 },
+                        { id: 'pr-2', name: 'Pretinho Pneu Gel 5L', quantity: 1, minQuantity: 2, unitCost: 55.00 },
+                        { id: 'pr-3', name: 'Cera Líquida Carnaúba 5L', quantity: 3, minQuantity: 1, unitCost: 95.00 }
+                    ],
+                    expenses: [
+                        {
+                            id: 'ex-1',
+                            date: today,
+                            month: currentMonth,
+                            costType: 'fixo',
+                            category: 'Aluguel',
+                            description: 'Aluguel do Box / Galpão',
+                            amount: 1200.00
+                        }
+                    ]
+                };
+                this.saveData();
+            },
+
+            // ==========================================
+            // UTILITÁRIOS DE DATA, MOEDA E FILTROS
+            // ==========================================
+            populateMonthFilter() {
+                const select = document.getElementById('month-filter');
+                if (!select) return;
+
+                const months = new Set([this.selectedMonth]);
+                const now = new Date();
+                for (let i = -3; i <= 2; i++) {
+                    const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+                    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                    months.add(ym);
+                }
+
+                this.data.washes.forEach(w => w.month && months.add(w.month));
+                this.data.expenses.forEach(e => e.month && months.add(e.month));
+                this.data.staffPayments.forEach(p => p.month && months.add(p.month));
+                this.data.monthlyClients.forEach(mc => {
+                    (mc.entries || []).forEach(e => e.month && months.add(e.month));
+                });
+
+                const sorted = Array.from(months).sort().reverse();
+                select.innerHTML = sorted.map(ym => `
+                    <option value="${ym}" ${ym === this.selectedMonth ? 'selected' : ''}>${this.getMonthLabel(ym)}</option>
+                `).join('');
+            },
+
+            changeMonthFilter(ym) {
+                this.selectedMonth = ym;
+                this.render();
+            },
+
+            getMonthLabel(ym) {
+                if (!ym || !ym.includes('-')) return ym;
+                const [year, month] = ym.split('-');
+                const names = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+                const idx = parseInt(month, 10) - 1;
+                return `${names[idx] || month}/${year}`;
+            },
+
+            formatCurrency(value) {
+                const num = Number(value) || 0;
+                return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            },
+
+            formatDateBR(isoDate) {
+                if (!isoDate) return '';
+                const parts = isoDate.split('-');
+                if (parts.length !== 3) return isoDate;
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            },
+
+            isDateInCurrentWeek(isoDate) {
+                if (!isoDate) return false;
+                const [y, m, d] = isoDate.split('-').map(Number);
+                const target = new Date(y, m - 1, d);
+                target.setHours(0, 0, 0, 0);
+
+                const now = new Date();
+                now.setHours(0, 0, 0, 0);
+                const dayOfWeek = now.getDay(); // 0 = Domingo
+                const startOfWeek = new Date(now);
+                startOfWeek.setDate(now.getDate() - dayOfWeek);
+
+                const endOfWeek = new Date(startOfWeek);
+                endOfWeek.setDate(startOfWeek.getDate() + 6);
+                endOfWeek.setHours(23, 59, 59, 999);
+
+                return target >= startOfWeek && target <= endOfWeek;
+            },
+
+            switchTab(tab) {
+                this.currentTab = tab;
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    btn.classList.remove('text-ios-blue');
+                    btn.classList.add('text-gray-400', 'dark:text-gray-500');
+                });
+                const activeBtn = document.getElementById(`nav-${tab}`);
+                if (activeBtn) {
+                    activeBtn.classList.remove('text-gray-400', 'dark:text-gray-500');
+                    activeBtn.classList.add('text-ios-blue');
+                }
+                this.render();
+            },
+
+            showToast(message, type = 'success') {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+                const toast = document.createElement('div');
+                const bg = type === 'error' ? 'bg-ios-red' : 'bg-gray-900 dark:bg-ios-elevatedDark';
+                toast.className = `${bg} text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center justify-between transition-all duration-300 opacity-0 transform -translate-y-2`;
+                toast.innerHTML = `<span>${message}</span>`;
+                container.appendChild(toast);
+
+                requestAnimationFrame(() => {
+                    toast.classList.remove('opacity-0', '-translate-y-2');
+                });
+
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', '-translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 2600);
+            },
+
+            openModal(title, htmlContent) {
+                document.getElementById('modal-title').innerText = title;
+                document.getElementById('modal-body').innerHTML = htmlContent;
+                document.getElementById('modal-backdrop').classList.remove('hidden');
+                document.getElementById('modal-sheet').classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+            },
+
+            closeModal() {
+                document.getElementById('modal-backdrop').classList.add('hidden');
+                document.getElementById('modal-sheet').classList.add('hidden');
+            },
+
+            render() {
+                const content = document.getElementById('app-content');
+                const titleEl = document.getElementById('header-title');
+                const subEl = document.getElementById('header-subtitle');
+
+                switch (this.currentTab) {
+                    case 'dashboard':
+                        subEl.innerText = `Operação Diária • ${this.formatDateBR(new Date().toISOString().slice(0, 10))}`;
+                        titleEl.innerText = 'Lançamentos';
+                        content.innerHTML = this.renderDashboard();
+                        break;
+                    case 'mensalistas':
+                        subEl.innerText = `Cobrança Mensal • ${this.getMonthLabel(this.selectedMonth)}`;
+                        titleEl.innerText = 'Mensalistas';
+                        content.innerHTML = this.renderMensalistas();
+                        break;
+                    case 'equipe':
+                        subEl.innerText = `Mão de Obra • ${this.getMonthLabel(this.selectedMonth)}`;
+                        titleEl.innerText = 'Equipe';
+                        content.innerHTML = this.renderEquipe();
+                        break;
+                    case 'estoque':
+                        subEl.innerText = `Insumos & Despesas • ${this.getMonthLabel(this.selectedMonth)}`;
+                        titleEl.innerText = 'Estoque & Custos';
+                        content.innerHTML = this.renderEstoque();
+                        break;
+                    case 'servicos':
+                        subEl.innerText = 'Tabela de Preços';
+                        titleEl.innerText = 'Serviços';
+                        content.innerHTML = this.renderServicos();
+                        break;
+                    case 'admin':
+                        subEl.innerText = `Financeiro & Métricas • ${this.getMonthLabel(this.selectedMonth)}`;
+                        titleEl.innerText = 'Área Admin';
+                        content.innerHTML = this.renderAdmin();
+                        break;
+                }
+
+                if (window.lucide) {
+                    lucide.createIcons();
+                }
+            },
+
+            // ==========================================
+            // 1. DASHBOARD OPERACIONAL (SEM FATURAMENTO)
+            // ==========================================
+            renderDashboard() {
+                const today = new Date().toISOString().slice(0, 10);
+                const todayAvulsoWashes = this.data.washes.filter(w => w.date === today);
+
+                let todayMensalistaCount = 0;
+                this.data.monthlyClients.forEach(mc => {
+                    todayMensalistaCount += (mc.entries || []).filter(e => e.date === today).length;
+                });
+
+                const totalCarsToday = todayAvulsoWashes.length + todayMensalistaCount;
+
+                const originalQuickTotal = this.selectedServicesForQuickWash.reduce((acc, idx) => {
+                    const srv = this.data.services[idx];
+                    return acc + (srv ? srv.price : 0);
+                }, 0);
+
+                const parsedPromo = parseFloat(this.promoPriceValue);
+                const finalQuickTotal = (this.isPromoActive && !isNaN(parsedPromo) && parsedPromo >= 0)
+                    ? parsedPromo
+                    : originalQuickTotal;
+
+                return `
+                    <!-- Contador de Carros do Dia (Foco Operacional) -->
+                    <div class="bg-gradient-to-r from-ios-blue to-blue-600 text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold uppercase opacity-90">Carros Atendidos Hoje</p>
+                            <div class="flex items-baseline gap-2.5 mt-0.5">
+                                <p class="text-3xl font-extrabold">${totalCarsToday}</p>
+                                <span class="text-xs opacity-85 font-medium">(${todayAvulsoWashes.length} avulsos • ${todayMensalistaCount} mensalistas)</span>
+                            </div>
+                        </div>
+                        <div class="bg-white/20 p-3 rounded-2xl">
+                            <i data-lucide="car-front" class="w-7 h-7"></i>
+                        </div>
+                    </div>
+
+                    <!-- Lançamento Simplificado de Lavagem -->
+                    <section class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <h2 class="text-base font-bold">Nova Lavagem Rápida</h2>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">Toque nos serviços realizados</p>
+                            </div>
+                            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950 text-ios-blue">
+                                ${this.selectedServicesForQuickWash.length} selecionado(s)
+                            </span>
+                        </div>
+
+                        <!-- Chips de Seleção de Serviços -->
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            ${this.data.services.map((srv, idx) => {
+                                const isSelected = this.selectedServicesForQuickWash.includes(idx);
+                                return `
+                                    <button type="button" onclick="app.toggleQuickService(${idx})"
+                                        class="p-3 rounded-xl text-left border transition-all active:scale-95 flex flex-col justify-between ${
+                                            isSelected 
+                                            ? 'bg-ios-blue text-white border-ios-blue shadow-sm' 
+                                            : 'bg-gray-50 dark:bg-ios-elevatedDark border-gray-200/70 dark:border-gray-700 text-gray-800 dark:text-gray-200'
+                                        }">
+                                        <span class="text-xs font-bold leading-snug">${srv.name}</span>
+                                        <span class="text-xs mt-1 font-semibold ${isSelected ? 'text-blue-100' : 'text-ios-green'}">
+                                            ${this.formatCurrency(srv.price)}
+                                        </span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <!-- Identificação Opcional do Carro/Placa -->
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <input type="text" id="quick-car" value="${this.quickCarValue}" oninput="app.quickCarValue = this.value" placeholder="Carro (Ex: Onix Preto)" 
+                                class="w-full px-3 py-2.5 text-sm rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 focus:ring-2 focus:ring-ios-blue">
+                            <input type="text" id="quick-plate" value="${this.quickPlateValue}" oninput="app.quickPlateValue = this.value" placeholder="Placa (Opcional)"
+                                class="w-full px-3 py-2.5 text-sm rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 uppercase focus:ring-2 focus:ring-ios-blue">
+                        </div>
+
+                        <!-- Botão e Campo de Valor Promocional -->
+                        <div class="mb-3">
+                            <button type="button" onclick="app.togglePromoMode()" 
+                                class="w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-between transition-all ${
+                                    this.isPromoActive 
+                                    ? 'bg-orange-50 dark:bg-orange-950/40 border-ios-orange text-ios-orange' 
+                                    : 'bg-gray-50 dark:bg-ios-elevatedDark/60 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
+                                }">
+                                <span class="flex items-center gap-1.5">
+                                    <i data-lucide="tag" class="w-4 h-4"></i>
+                                    Valor Promocional / Personalizado
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] uppercase ${this.isPromoActive ? 'bg-ios-orange text-white' : 'bg-gray-200 dark:bg-gray-700'}">
+                                    ${this.isPromoActive ? 'Ativo' : 'Ativar'}
+                                </span>
+                            </button>
+
+                            ${this.isPromoActive ? `
+                                <div class="mt-2 p-3 rounded-xl bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/50 flex items-center justify-between gap-3">
+                                    <div class="text-xs">
+                                        <span class="font-bold text-gray-700 dark:text-gray-200 block">Valor Cobrado (R$)</span>
+                                        <span class="text-[11px] text-gray-500">Tabela: ${this.formatCurrency(originalQuickTotal)}</span>
+                                    </div>
+                                    <input type="number" step="0.01" min="0" id="quick-promo-price" 
+                                        value="${this.promoPriceValue}" 
+                                        oninput="app.updatePromoPrice(this.value)"
+                                        placeholder="0,00"
+                                        class="w-32 px-3 py-2 text-right font-extrabold text-base rounded-xl bg-white dark:bg-ios-elevatedDark border border-ios-orange text-ios-orange focus:outline-none focus:ring-2 focus:ring-ios-orange">
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <!-- Botões de Ação: Registrar Avulso ou Lançar para Mensalista -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button onclick="app.registerQuickWash()" 
+                                class="sm:col-span-2 py-3.5 px-3 rounded-xl bg-ios-blue hover:bg-blue-600 active:scale-[0.99] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="plus-circle" class="w-5 h-5 shrink-0"></i>
+                                <span>Registrar • <span id="quick-total-display">${this.formatCurrency(finalQuickTotal)}</span></span>
+                            </button>
+                            <button type="button" onclick="app.openQuickMensalistaSelector()" 
+                                class="py-3.5 px-3 rounded-xl bg-ios-purple hover:bg-purple-600 active:scale-[0.99] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-1.5">
+                                <i data-lucide="calendar-check" class="w-4 h-4 shrink-0"></i>
+                                <span>Mensalista</span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <!-- Histórico de Lavagens Avulsas de Hoje -->
+                    <section class="space-y-2.5">
+                        <div class="flex items-center justify-between px-1">
+                            <h3 class="text-sm font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Avulsos de Hoje (${todayAvulsoWashes.length})</h3>
+                        </div>
+
+                        ${todayAvulsoWashes.length === 0 ? `
+                            <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm border border-gray-100 dark:border-gray-800">
+                                Nenhum carro avulso lançado hoje ainda.
+                            </div>
+                        ` : [...todayAvulsoWashes].reverse().map(w => `
+                            <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-bold text-sm">${w.clientNote || 'Cliente Avulso'}</span>
+                                        ${w.plate ? `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-ios-elevatedDark text-gray-600 dark:text-gray-300">${w.plate}</span>` : ''}
+                                        ${w.isPromo ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-ios-orange">Promocional</span>` : ''}
+                                    </div>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                                        ${w.services.map(s => s.name).join(' + ')}
+                                    </p>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="font-extrabold text-ios-green text-sm">${this.formatCurrency(w.total)}</span>
+                                    <button onclick="app.deleteWash('${w.id}')" class="p-2 text-gray-400 hover:text-ios-red">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </section>
+                `;
+            },
+
+            toggleQuickService(index) {
+                const pos = this.selectedServicesForQuickWash.indexOf(index);
+                if (pos > -1) {
+                    this.selectedServicesForQuickWash.splice(pos, 1);
+                } else {
+                    this.selectedServicesForQuickWash.push(index);
+                }
+                this.render();
+            },
+
+            togglePromoMode() {
+                this.isPromoActive = !this.isPromoActive;
+                if (this.isPromoActive && this.promoPriceValue === '') {
+                    const baseTotal = this.selectedServicesForQuickWash.reduce((acc, idx) => {
+                        const srv = this.data.services[idx];
+                        return acc + (srv ? srv.price : 0);
+                    }, 0);
+                    this.promoPriceValue = baseTotal > 0 ? baseTotal.toFixed(2) : '';
+                }
+                this.render();
+                if (this.isPromoActive) {
+                    setTimeout(() => {
+                        const input = document.getElementById('quick-promo-price');
+                        if (input) input.focus();
+                    }, 50);
+                }
+            },
+
+            updatePromoPrice(val) {
+                this.promoPriceValue = val;
+                const parsed = parseFloat(val);
+                const originalTotal = this.selectedServicesForQuickWash.reduce((acc, idx) => {
+                    const srv = this.data.services[idx];
+                    return acc + (srv ? srv.price : 0);
+                }, 0);
+                const displayTotal = (!isNaN(parsed) && parsed >= 0) ? parsed : originalTotal;
+                const displayEl = document.getElementById('quick-total-display');
+                if (displayEl) {
+                    displayEl.innerText = this.formatCurrency(displayTotal);
+                }
+            },
+
+            getQuickWashPayload() {
+                if (this.selectedServicesForQuickWash.length === 0) {
+                    this.showToast('Selecione pelo menos 1 serviço.', 'error');
+                    return null;
+                }
+
+                const chosenServices = this.selectedServicesForQuickWash.map(idx => ({
+                    name: this.data.services[idx].name,
+                    price: this.data.services[idx].price
+                }));
+
+                const originalTotal = chosenServices.reduce((acc, s) => acc + s.price, 0);
+                let finalTotal = originalTotal;
+                let isPromo = false;
+
+                if (this.isPromoActive) {
+                    const parsedPromo = parseFloat(this.promoPriceValue);
+                    if (isNaN(parsedPromo) || parsedPromo < 0) {
+                        this.showToast('Informe um valor promocional válido.', 'error');
+                        return null;
+                    }
+                    finalTotal = parsedPromo;
+                    isPromo = true;
+                }
+
+                return {
+                    services: chosenServices,
+                    total: finalTotal,
+                    isPromo,
+                    car: this.quickCarValue.trim(),
+                    plate: this.quickPlateValue.trim().toUpperCase()
+                };
+            },
+
+            resetQuickWashForm() {
+                this.selectedServicesForQuickWash = [];
+                this.isPromoActive = false;
+                this.promoPriceValue = '';
+                this.quickCarValue = '';
+                this.quickPlateValue = '';
+            },
+
+            registerQuickWash() {
+                const payload = this.getQuickWashPayload();
+                if (!payload) return;
+
+                const today = new Date().toISOString().slice(0, 10);
+
+                this.data.washes.push({
+                    id: 'w-' + Date.now(),
+                    date: today,
+                    month: this.selectedMonth,
+                    clientNote: payload.car,
+                    plate: payload.plate,
+                    services: payload.services,
+                    total: payload.total,
+                    isPromo: payload.isPromo
+                });
+
+                this.resetQuickWashForm();
+                this.saveData();
+                this.showToast(`Lavagem de ${this.formatCurrency(payload.total)} registrada!`);
+                this.render();
+            },
+
+            openQuickMensalistaSelector() {
+                const payload = this.getQuickWashPayload();
+                if (!payload) return;
+
+                if (this.data.monthlyClients.length === 0) {
+                    this.showToast('Nenhum mensalista cadastrado ainda.', 'error');
+                    return;
+                }
+
+                this.openModal('Lançar para qual Mensalista?', `
+                    <div class="space-y-3">
+                        <div class="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50 text-xs space-y-1">
+                            <div class="flex justify-between font-bold text-gray-800 dark:text-gray-100">
+                                <span>${payload.car || 'Veículo não informado'} ${payload.plate ? '(' + payload.plate + ')' : ''}</span>
+                                <span class="text-ios-purple text-sm">${this.formatCurrency(payload.total)}</span>
+                            </div>
+                            <p class="text-gray-500 dark:text-gray-400">${payload.services.map(s => s.name).join(' + ')}</p>
+                        </div>
+
+                        <p class="text-xs font-bold text-gray-500 uppercase px-1">Selecione o Cliente Mensalista:</p>
+                        <div class="space-y-2">
+                            ${this.data.monthlyClients.map(mc => `
+                                <button type="button" onclick="app.confirmQuickMensalista('${mc.id}')" 
+                                    class="w-full p-3.5 rounded-2xl bg-gray-50 dark:bg-ios-elevatedDark hover:bg-purple-50 dark:hover:bg-purple-900/30 border border-gray-200 dark:border-gray-700 flex items-center justify-between text-left active:scale-[0.99] transition-all">
+                                    <div>
+                                        <p class="font-bold text-sm text-gray-900 dark:text-white">${mc.name}</p>
+                                        <p class="text-xs text-gray-500">${mc.phone || 'Sem telefone'}</p>
+                                    </div>
+                                    <div class="w-8 h-8 rounded-full bg-ios-purple/10 text-ios-purple flex items-center justify-center">
+                                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                                    </div>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `);
+            },
+
+            confirmQuickMensalista(clientId) {
+                const payload = this.getQuickWashPayload();
+                if (!payload) return;
+
+                const client = this.data.monthlyClients.find(c => c.id === clientId);
+                if (!client) return;
+
+                const today = new Date().toISOString().slice(0, 10);
+                if (!client.entries) client.entries = [];
+
+                client.entries.push({
+                    id: 'mce-' + Date.now(),
+                    date: today,
+                    month: this.selectedMonth,
+                    carModel: payload.car || 'Veículo Mensalista',
+                    plate: payload.plate,
+                    services: payload.services,
+                    total: payload.total,
+                    isPromo: payload.isPromo
+                });
+
+                this.resetQuickWashForm();
+                this.saveData();
+                this.closeModal();
+                this.showToast(`Lançado na conta de ${client.name}!`);
+                this.render();
+            },
+
+            deleteWash(id) {
+                this.data.washes = this.data.washes.filter(w => w.id !== id);
+                this.saveData();
+                this.showToast('Lavagem removida.');
+                this.render();
+            },
+
+            // ==========================================
+            // 2. MENSALISTAS (HISTÓRICO MINIMIZADO + PDF)
+            // ==========================================
+            toggleMonthlyHistory(clientId) {
+                this.expandedMonthlyClients[clientId] = !this.expandedMonthlyClients[clientId];
+                this.render();
+            },
+
+            renderMensalistas() {
+                return `
+                    <button onclick="app.openNewMonthlyClientModal()" 
+                        class="w-full py-3.5 px-4 rounded-2xl bg-ios-blue text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 active:scale-[0.99]">
+                        <i data-lucide="user-plus" class="w-5 h-5"></i>
+                        Cadastrar Novo Mensalista
+                    </button>
+
+                    <div class="space-y-3">
+                        ${this.data.monthlyClients.length === 0 ? `
+                            <div class="bg-white dark:bg-ios-cardDark p-8 rounded-2xl text-center text-gray-400 text-sm">
+                                Nenhum cliente mensalista cadastrado ainda.
+                            </div>
+                        ` : this.data.monthlyClients.map(mc => {
+                            const monthEntries = (mc.entries || []).filter(e => e.month === this.selectedMonth);
+                            const monthTotal = monthEntries.reduce((sum, e) => sum + e.total, 0);
+                            const isExpanded = !!this.expandedMonthlyClients[mc.id];
+
+                            return `
+                                <div class="bg-white dark:bg-ios-cardDark rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
+                                    <div class="p-4 border-b border-gray-100 dark:border-gray-800 flex items-start justify-between">
+                                        <div>
+                                            <h3 class="font-bold text-base">${mc.name}</h3>
+                                            <p class="text-xs text-gray-500">${mc.phone || 'Sem telefone'} • <strong>${monthEntries.length} carro(s)</strong> no mês</p>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="text-[11px] text-gray-400 block">Total (${this.getMonthLabel(this.selectedMonth)})</span>
+                                            <span class="font-extrabold text-lg text-ios-purple">${this.formatCurrency(monthTotal)}</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Ações Principais do Mensalista -->
+                                    <div class="grid grid-cols-2 gap-2 p-3 bg-gray-50/70 dark:bg-ios-elevatedDark/50">
+                                        <button onclick="app.openAddMonthlyEntryModal('${mc.id}')" 
+                                            class="py-2.5 px-3 rounded-xl bg-ios-purple text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95">
+                                            <i data-lucide="car" class="w-4 h-4"></i>
+                                            Anotar Carro
+                                        </button>
+                                        <button onclick="app.generateMonthlyClientPDF('${mc.id}')" 
+                                            class="py-2.5 px-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95">
+                                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                                            Gerar PDF Cobrança
+                                        </button>
+                                    </div>
+
+                                    <!-- Botão Minimizar / Expandir Histórico do Mês -->
+                                    <button type="button" onclick="app.toggleMonthlyHistory('${mc.id}')" 
+                                        class="w-full py-2.5 px-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-ios-elevatedDark/40 transition-colors">
+                                        <span>${isExpanded ? 'Ocultar histórico do mês' : `Ver histórico do mês (${monthEntries.length})`}</span>
+                                        <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4"></i>
+                                    </button>
+
+                                    <!-- Lista Recolhível de Carros Lavados no Mês -->
+                                    ${isExpanded ? `
+                                        <div class="p-3 pt-1 space-y-2 border-t border-gray-100 dark:border-gray-800 bg-gray-50/30 dark:bg-black/10">
+                                            ${monthEntries.length === 0 ? `
+                                                <p class="text-xs text-gray-400 text-center py-2">Nenhum carro anotado neste mês.</p>
+                                            ` : monthEntries.map(entry => `
+                                                <div class="flex items-center justify-between text-xs p-2.5 rounded-xl bg-gray-50 dark:bg-ios-elevatedDark">
+                                                    <div>
+                                                        <div class="font-bold flex items-center gap-1.5 flex-wrap">
+                                                            <span>${entry.carModel}</span>
+                                                            ${entry.plate ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-gray-200 dark:bg-gray-700">${entry.plate}</span>` : ''}
+                                                            ${entry.isPromo ? `<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-ios-orange">Promo</span>` : ''}
+                                                        </div>
+                                                        <p class="text-gray-500 mt-0.5">${this.formatDateBR(entry.date)} • ${entry.services.map(s => s.name).join(', ')}</p>
+                                                    </div>
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="font-bold text-gray-800 dark:text-gray-200">${this.formatCurrency(entry.total)}</span>
+                                                        <button onclick="app.deleteMonthlyEntry('${mc.id}', '${entry.id}')" class="text-gray-400 hover:text-ios-red p-1">
+                                                            <i data-lucide="x-circle" class="w-4 h-4"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            `).join('')}
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            },
+
+            openNewMonthlyClientModal() {
+                this.openModal('Novo Cliente Mensalista', `
+                    <form onsubmit="app.saveMonthlyClient(event)" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Nome / Empresa *</label>
+                            <input type="text" id="mc-name" required placeholder="Ex: Frota Solar Express" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">WhatsApp / Telefone</label>
+                            <input type="tel" id="mc-phone" placeholder="(51) 99999-9999" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">CPF / CNPJ (Opcional - sai no PDF)</label>
+                            <input type="text" id="mc-doc" placeholder="00.000.000/0001-00" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue text-white font-bold text-sm mt-2">Salvar Mensalista</button>
+                    </form>
+                `);
+            },
+
+            saveMonthlyClient(e) {
+                e.preventDefault();
+                const name = document.getElementById('mc-name').value.trim();
+                const phone = document.getElementById('mc-phone').value.trim();
+                const documentVal = document.getElementById('mc-doc').value.trim();
+
+                this.data.monthlyClients.push({
+                    id: 'mc-' + Date.now(),
+                    name,
+                    phone,
+                    document: documentVal,
+                    entries: []
+                });
+
+                this.saveData();
+                this.closeModal();
+                this.showToast('Mensalista cadastrado!');
+                this.render();
+            },
+
+            openAddMonthlyEntryModal(clientId) {
+                const today = new Date().toISOString().slice(0, 10);
+                this.openModal('Anotar Carro do Mensalista', `
+                    <form onsubmit="app.saveMonthlyEntry(event, '${clientId}')" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Modelo do Carro *</label>
+                                <input type="text" id="mce-car" required placeholder="Ex: Hilux Prata" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Placa *</label>
+                                <input type="text" id="mce-plate" required placeholder="ABC-1234" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm uppercase">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Data da Lavagem</label>
+                            <input type="date" id="mce-date" value="${today}" required class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase mb-1.5 block">Selecione os Serviços Feitos *</label>
+                            <div class="space-y-2 max-h-48 overflow-y-auto">
+                                ${this.data.services.map((srv, idx) => `
+                                    <label class="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-ios-elevatedDark cursor-pointer">
+                                        <div class="flex items-center gap-2.5">
+                                            <input type="checkbox" name="mce-srv" value="${idx}" class="w-4 h-4 accent-ios-purple rounded">
+                                            <span class="text-sm font-medium">${srv.name}</span>
+                                        </div>
+                                        <span class="text-xs font-bold text-ios-green">${this.formatCurrency(srv.price)}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-purple text-white font-bold text-sm mt-2">Adicionar na Conta do Mês</button>
+                    </form>
+                `);
+            },
+
+            saveMonthlyEntry(e, clientId) {
+                e.preventDefault();
+                const checked = Array.from(document.querySelectorAll('input[name="mce-srv"]:checked'));
+                if (checked.length === 0) {
+                    this.showToast('Marque ao menos um serviço.', 'error');
+                    return;
+                }
+
+                const carModel = document.getElementById('mce-car').value.trim();
+                const plate = document.getElementById('mce-plate').value.trim().toUpperCase();
+                const date = document.getElementById('mce-date').value;
+                const entryMonth = date.slice(0, 7);
+
+                const services = checked.map(cb => {
+                    const srv = this.data.services[parseInt(cb.value, 10)];
+                    return { name: srv.name, price: srv.price };
+                });
+                const total = services.reduce((acc, s) => acc + s.price, 0);
+
+                const client = this.data.monthlyClients.find(c => c.id === clientId);
+                if (client) {
+                    if (!client.entries) client.entries = [];
+                    client.entries.push({
+                        id: 'mce-' + Date.now(),
+                        date,
+                        month: entryMonth,
+                        carModel,
+                        plate,
+                        services,
+                        total,
+                        isPromo: false
+                    });
+                    this.saveData();
+                    this.closeModal();
+                    this.showToast('Serviço adicionado ao mensalista!');
+                    this.render();
+                }
+            },
+
+            deleteMonthlyEntry(clientId, entryId) {
+                const client = this.data.monthlyClients.find(c => c.id === clientId);
+                if (client) {
+                    client.entries = client.entries.filter(e => e.id !== entryId);
+                    this.saveData();
+                    this.showToast('Registro removido.');
+                    this.render();
+                }
+            },
+
+            generateMonthlyClientPDF(clientId) {
+                const client = this.data.monthlyClients.find(c => c.id === clientId);
+                if (!client) return;
+
+                const entries = (client.entries || []).filter(e => e.month === this.selectedMonth);
+                if (entries.length === 0) {
+                    this.showToast('Este mensalista não possui serviços neste mês para gerar PDF.', 'error');
+                    return;
+                }
+
+                try {
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF();
+
+                    doc.setFillColor(0, 122, 255);
+                    doc.rect(0, 0, 210, 36, 'F');
+
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFontSize(18);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text('EXTRATO DE SERVIÇOS - MENSALISTA', 14, 17);
+
+                    doc.setFontSize(10);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(`Referência: ${this.getMonthLabel(this.selectedMonth)}  |  Emitido em: ${this.formatDateBR(new Date().toISOString().slice(0, 10))}`, 14, 26);
+
+                    doc.setTextColor(30, 30, 30);
+                    doc.setFontSize(11);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(`Cliente: ${client.name}`, 14, 46);
+
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(10);
+                    if (client.document) doc.text(`CPF/CNPJ: ${client.document}`, 14, 52);
+                    if (client.phone) doc.text(`Contato: ${client.phone}`, 14, client.document ? 58 : 52);
+
+                    const tableRows = entries.map(item => [
+                        this.formatDateBR(item.date),
+                        `${item.carModel} (${item.plate || 'S/ Placa'})`,
+                        item.services.map(s => s.name).join(' + ') + (item.isPromo ? ' [Valor Promocional]' : ''),
+                        this.formatCurrency(item.total)
+                    ]);
+
+                    const totalAmount = entries.reduce((acc, item) => acc + item.total, 0);
+
+                    doc.autoTable({
+                        startY: 66,
+                        head: [['Data', 'Veículo / Placa', 'Serviços Realizados', 'Valor']],
+                        body: tableRows,
+                        theme: 'striped',
+                        headStyles: { fillColor: [28, 28, 30], textColor: 255, fontStyle: 'bold' },
+                        styles: { fontSize: 9.5, cellPadding: 3.5 },
+                        columnStyles: {
+                            0: { cellWidth: 26 },
+                            1: { cellWidth: 48 },
+                            2: { cellWidth: 'auto' },
+                            3: { cellWidth: 30, halign: 'right', fontStyle: 'bold' }
+                        }
+                    });
+
+                    const finalY = doc.lastAutoTable.finalY + 10;
+
+                    doc.setFillColor(242, 242, 247);
+                    doc.roundedRect(120, finalY, 76, 16, 3, 3, 'F');
+                    doc.setFontSize(11);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setTextColor(0, 122, 255);
+                    doc.text(`TOTAL A PAGAR: ${this.formatCurrency(totalAmount)}`, 192, finalY + 10.5, { align: 'right' });
+
+                    doc.setFontSize(9);
+                    doc.setTextColor(120, 120, 120);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(`Total de veículos atendidos no período: ${entries.length}`, 14, finalY + 10);
+
+                    const safeFileName = `Cobranca_${client.name.replace(/[^a-zA-Z0-9]/g, '_')}_${this.selectedMonth}.pdf`;
+                    doc.save(safeFileName);
+                    this.showToast('PDF de cobrança gerado com sucesso!');
+                } catch (err) {
+                    console.error(err);
+                    this.showToast('Erro ao gerar o PDF.', 'error');
+                }
+            },
+
+            // ==========================================
+            // 3. EQUIPE INFORMAL (PAGAMENTO & ADIANTAMENTO)
+            // ==========================================
+            renderEquipe() {
+                const monthPayments = this.data.staffPayments.filter(p => p.month === this.selectedMonth);
+                const totalPaid = monthPayments.reduce((acc, p) => acc + p.amount, 0);
+
+                return `
+                    <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-semibold text-gray-500 uppercase">Total Repassado (Mês)</span>
+                            <p class="text-2xl font-extrabold text-ios-orange mt-0.5">${this.formatCurrency(totalPaid)}</p>
+                        </div>
+                        <button onclick="app.openNewStaffModal()" class="px-3.5 py-2.5 rounded-xl bg-ios-blue text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            Novo Funcionário
+                        </button>
+                    </div>
+
+                    <!-- Lista de Funcionários Cadastrados -->
+                    <section class="space-y-2.5">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Funcionários Cadastrados</h3>
+                        ${this.data.staff.length === 0 ? `
+                            <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm">
+                                Nenhum funcionário cadastrado.
+                            </div>
+                        ` : this.data.staff.map(st => {
+                            const personPayments = monthPayments.filter(p => p.staffId === st.id);
+                            const personMonthTotal = personPayments.reduce((sum, p) => sum + p.amount, 0);
+                            const advancesTotal = personPayments
+                                .filter(p => p.type === 'adiantamento')
+                                .reduce((sum, p) => sum + p.amount, 0);
+
+                            return `
+                                <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2">
+                                    <div>
+                                        <h4 class="font-bold text-sm">${st.name}</h4>
+                                        <p class="text-xs text-gray-500">${st.role || 'Lavador'}</p>
+                                        <p class="text-xs text-gray-500 mt-1">
+                                            Total mês: <strong class="text-gray-800 dark:text-gray-200">${this.formatCurrency(personMonthTotal)}</strong>
+                                            ${advancesTotal > 0 ? `<span class="text-ios-orange font-semibold"> (${this.formatCurrency(advancesTotal)} adiant.)</span>` : ''}
+                                        </p>
+                                    </div>
+                                    <button onclick="app.openPayStaffModal('${st.id}')" 
+                                        class="px-3.5 py-2.5 rounded-xl bg-ios-orange text-white text-xs font-bold shadow-sm active:scale-95 shrink-0">
+                                        + Lançar Valor
+                                    </button>
+                                </div>
+                            `;
+                        }).join('')}
+                    </section>
+
+                    <!-- Histórico Discriminado de Pagamentos & Adiantamentos -->
+                    <section class="space-y-2.5">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Lançamentos do Mês (${monthPayments.length})</h3>
+                        ${monthPayments.length === 0 ? `
+                            <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm">
+                                Nenhum pagamento ou adiantamento registrado neste mês.
+                            </div>
+                        ` : [...monthPayments].reverse().map(p => {
+                            const isAdvance = p.type === 'adiantamento';
+                            return `
+                                <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-sm">${p.staffName}</span>
+                                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                                isAdvance 
+                                                ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400' 
+                                                : 'bg-green-100 dark:bg-green-950 text-ios-green'
+                                            }">
+                                                ${isAdvance ? 'Adiantamento' : 'Pagamento'}
+                                            </span>
+                                        </div>
+                                        ${p.description ? `<p class="text-xs text-gray-500 mt-0.5">${p.description}</p>` : ''}
+                                        <p class="text-[11px] text-gray-400 mt-0.5">${this.formatDateBR(p.date)}</p>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-extrabold text-sm text-ios-red">- ${this.formatCurrency(p.amount)}</span>
+                                        <button onclick="app.deleteStaffPayment('${p.id}')" class="p-1.5 text-gray-400 hover:text-ios-red">
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </section>
+                `;
+            },
+
+            openNewStaffModal() {
+                this.openModal('Cadastrar Funcionário', `
+                    <form onsubmit="app.saveStaff(event)" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Nome do Funcionário *</label>
+                            <input type="text" id="st-name" required placeholder="Ex: João Silva" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Função (Opcional)</label>
+                            <input type="text" id="st-role" placeholder="Ex: Lavador / Polidor" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue text-white font-bold text-sm mt-2">Salvar Funcionário</button>
+                    </form>
+                `);
+            },
+
+            saveStaff(e) {
+                e.preventDefault();
+                this.data.staff.push({
+                    id: 'st-' + Date.now(),
+                    name: document.getElementById('st-name').value.trim(),
+                    role: document.getElementById('st-role').value.trim()
+                });
+                this.saveData();
+                this.closeModal();
+                this.showToast('Funcionário cadastrado!');
+                this.render();
+            },
+
+            openPayStaffModal(staffId) {
+                const person = this.data.staff.find(s => s.id === staffId);
+                if (!person) return;
+                const today = new Date().toISOString().slice(0, 10);
+
+                this.openModal(`Lançar para ${person.name}`, `
+                    <form onsubmit="app.saveStaffPayment(event, '${person.id}')" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase mb-1.5 block">Tipo de Lançamento *</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="sp-type" value="pagamento" checked class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-xs font-bold peer-checked:bg-ios-green peer-checked:text-white peer-checked:border-ios-green transition-all">
+                                        Pagamento / Diária
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="sp-type" value="adiantamento" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-xs font-bold peer-checked:bg-ios-orange peer-checked:text-white peer-checked:border-ios-orange transition-all">
+                                        Adiantamento (Vale)
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Valor (R$) *</label>
+                                <input type="number" step="0.01" id="sp-amount" required placeholder="0,00" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Data</label>
+                                <input type="date" id="sp-date" value="${today}" required class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Observação / Discriminação (Opcional)</label>
+                            <input type="text" id="sp-desc" placeholder="Ex: Diária sábado + comissão ou Vale almoço" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue text-white font-bold text-sm mt-2">Confirmar Lançamento</button>
+                    </form>
+                `);
+            },
+
+            saveStaffPayment(e, staffId) {
+                e.preventDefault();
+                const person = this.data.staff.find(s => s.id === staffId);
+                const date = document.getElementById('sp-date').value;
+                const typeInput = document.querySelector('input[name="sp-type"]:checked');
+                const type = typeInput ? typeInput.value : 'pagamento';
+
+                this.data.staffPayments.push({
+                    id: 'sp-' + Date.now(),
+                    staffId: person.id,
+                    staffName: person.name,
+                    date,
+                    month: date.slice(0, 7),
+                    type,
+                    description: document.getElementById('sp-desc').value.trim(),
+                    amount: parseFloat(document.getElementById('sp-amount').value)
+                });
+                this.saveData();
+                this.closeModal();
+                this.showToast(type === 'adiantamento' ? 'Adiantamento registrado!' : 'Pagamento lançado!');
+                this.render();
+            },
+
+            deleteStaffPayment(id) {
+                this.data.staffPayments = this.data.staffPayments.filter(p => p.id !== id);
+                this.saveData();
+                this.showToast('Pagamento removido.');
+                this.render();
+            },
+
+            // ==========================================
+            // 4. ESTOQUE DE PRODUTOS & CUSTOS FIXOS/VARIÁVEIS
+            // ==========================================
+            renderEstoque() {
+                const monthExpenses = this.data.expenses.filter(e => e.month === this.selectedMonth);
+                const fixedTotal = monthExpenses
+                    .filter(e => (e.costType || 'fixo') === 'fixo')
+                    .reduce((acc, e) => acc + e.amount, 0);
+                const variableTotal = monthExpenses
+                    .filter(e => e.costType === 'variavel')
+                    .reduce((acc, e) => acc + e.amount, 0);
+                const totalExpenses = fixedTotal + variableTotal;
+
+                return `
+                    <!-- Seção de Produtos em Estoque -->
+                    <section class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-bold">Produtos em Estoque</h2>
+                            <button onclick="app.openNewProductModal()" class="px-3 py-2 rounded-xl bg-ios-blue text-white text-xs font-bold flex items-center gap-1">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Produto
+                            </button>
+                        </div>
+
+                        <div class="space-y-2.5">
+                            ${this.data.products.length === 0 ? `
+                                <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm">
+                                    Nenhum produto cadastrado no estoque.
+                                </div>
+                            ` : this.data.products.map(prod => {
+                                const isLow = prod.quantity <= prod.minQuantity;
+                                return `
+                                    <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border ${isLow ? 'border-ios-red/50' : 'border-gray-100 dark:border-gray-800'} flex items-center justify-between">
+                                        <div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-bold text-sm">${prod.name}</span>
+                                                ${isLow ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-ios-red">Estoque Baixo</span>` : ''}
+                                            </div>
+                                            <p class="text-xs text-gray-500 mt-0.5">Custo unitário: ${this.formatCurrency(prod.unitCost)}</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <button onclick="app.updateProductQty('${prod.id}', -1)" class="w-8 h-8 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark font-bold flex items-center justify-center">-</button>
+                                            <span class="w-7 text-center font-extrabold text-sm">${prod.quantity}</span>
+                                            <button onclick="app.updateProductQty('${prod.id}', 1)" class="w-8 h-8 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark font-bold flex items-center justify-center">+</button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </section>
+
+                    <!-- Seção de Aluguel, Compras de Produtos & Custos Fixos/Variáveis -->
+                    <section class="space-y-3 pt-2">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-base font-bold">Custos Fixos & Variáveis</h2>
+                                <p class="text-xs text-gray-500">Total Mês: <strong class="text-ios-red">${this.formatCurrency(totalExpenses)}</strong></p>
+                            </div>
+                            <button onclick="app.openNewExpenseModal()" class="px-3 py-2 rounded-xl bg-ios-red text-white text-xs font-bold flex items-center gap-1">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Lançar Custo
+                            </button>
+                        </div>
+
+                        <!-- Resumo Fixo vs Variável -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="bg-white dark:bg-ios-cardDark p-3 rounded-2xl border border-gray-100 dark:border-gray-800">
+                                <span class="text-[10px] font-bold uppercase text-ios-blue block">Custos Fixos</span>
+                                <span class="text-base font-extrabold text-gray-900 dark:text-white">${this.formatCurrency(fixedTotal)}</span>
+                            </div>
+                            <div class="bg-white dark:bg-ios-cardDark p-3 rounded-2xl border border-gray-100 dark:border-gray-800">
+                                <span class="text-[10px] font-bold uppercase text-ios-orange block">Custos Variáveis</span>
+                                <span class="text-base font-extrabold text-gray-900 dark:text-white">${this.formatCurrency(variableTotal)}</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            ${monthExpenses.length === 0 ? `
+                                <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm">
+                                    Nenhum custo fixo ou variável lançado neste mês.
+                                </div>
+                            ` : [...monthExpenses].reverse().map(ex => {
+                                const isVariable = ex.costType === 'variavel';
+                                return `
+                                    <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                                        <div>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                                    isVariable 
+                                                    ? 'bg-orange-100 dark:bg-orange-950 text-ios-orange' 
+                                                    : 'bg-blue-100 dark:bg-blue-950 text-ios-blue'
+                                                }">
+                                                    ${isVariable ? 'Variável' : 'Fixo'}
+                                                </span>
+                                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-100 dark:bg-ios-elevatedDark text-gray-600 dark:text-gray-300">${ex.category}</span>
+                                            </div>
+                                            <p class="font-bold text-sm mt-1">${ex.description}</p>
+                                            <p class="text-[11px] text-gray-400">${this.formatDateBR(ex.date)}</p>
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-extrabold text-sm text-ios-red">- ${this.formatCurrency(ex.amount)}</span>
+                                            <button onclick="app.deleteExpense('${ex.id}')" class="p-1.5 text-gray-400 hover:text-ios-red">
+                                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </section>
+                `;
+            },
+
+            openNewProductModal() {
+                this.openModal('Novo Produto no Estoque', `
+                    <form onsubmit="app.saveProduct(event)" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Nome do Produto *</label>
+                            <input type="text" id="pr-name" required placeholder="Ex: Shampoo Automotivo 5L" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Qtd Atual *</label>
+                                <input type="number" id="pr-qty" required value="1" min="0" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Qtd Mínima</label>
+                                <input type="number" id="pr-min" required value="1" min="0" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Custo Unit. *</label>
+                                <input type="number" step="0.01" id="pr-cost" required placeholder="0,00" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-2 pt-1 text-xs text-gray-600 dark:text-gray-300">
+                            <input type="checkbox" id="pr-launch-expense" checked class="w-4 h-4 accent-ios-blue">
+                            Lançar compra como Custo Variável nas despesas deste mês
+                        </label>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue text-white font-bold text-sm mt-2">Salvar Produto</button>
+                    </form>
+                `);
+            },
+
+            saveProduct(e) {
+                e.preventDefault();
+                const name = document.getElementById('pr-name').value.trim();
+                const quantity = parseInt(document.getElementById('pr-qty').value, 10);
+                const minQuantity = parseInt(document.getElementById('pr-min').value, 10);
+                const unitCost = parseFloat(document.getElementById('pr-cost').value);
+                const launchExpense = document.getElementById('pr-launch-expense').checked;
+
+                this.data.products.push({
+                    id: 'pr-' + Date.now(),
+                    name,
+                    quantity,
+                    minQuantity,
+                    unitCost
+                });
+
+                if (launchExpense && quantity > 0 && unitCost > 0) {
+                    const today = new Date().toISOString().slice(0, 10);
+                    this.data.expenses.push({
+                        id: 'ex-' + (Date.now() + 1),
+                        date: today,
+                        month: this.selectedMonth,
+                        costType: 'variavel',
+                        category: 'Produtos',
+                        description: `Compra: ${quantity}x ${name}`,
+                        amount: quantity * unitCost
+                    });
+                }
+
+                this.saveData();
+                this.closeModal();
+                this.showToast('Produto cadastrado!');
+                this.render();
+            },
+
+            updateProductQty(id, delta) {
+                const prod = this.data.products.find(p => p.id === id);
+                if (prod) {
+                    prod.quantity = Math.max(0, prod.quantity + delta);
+                    this.saveData();
+                    this.render();
+                }
+            },
+
+            openNewExpenseModal() {
+                const today = new Date().toISOString().slice(0, 10);
+                this.openModal('Lançar Custo / Despesa', `
+                    <form onsubmit="app.saveExpense(event)" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase mb-1.5 block">Classificação do Custo *</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="ex-cost-type" value="fixo" checked class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-xs font-bold peer-checked:bg-ios-blue peer-checked:text-white peer-checked:border-ios-blue transition-all">
+                                        Custo Fixo
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="ex-cost-type" value="variavel" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-center text-xs font-bold peer-checked:bg-ios-orange peer-checked:text-white peer-checked:border-ios-orange transition-all">
+                                        Custo Variável
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Categoria *</label>
+                            <select id="ex-cat" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                                <option value="Aluguel">Aluguel</option>
+                                <option value="Água / Luz">Água / Luz</option>
+                                <option value="Produtos">Compra de Produtos</option>
+                                <option value="Manutenção">Manutenção / Equipamentos</option>
+                                <option value="Outros">Outros Custos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Descrição *</label>
+                            <input type="text" id="ex-desc" required placeholder="Ex: Aluguel do galpão ou Compra de panos" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Valor (R$) *</label>
+                                <input type="number" step="0.01" id="ex-amount" required placeholder="0,00" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm font-bold">
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase">Data</label>
+                                <input type="date" id="ex-date" value="${today}" required class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-red text-white font-bold text-sm mt-2">Registrar Custo</button>
+                    </form>
+                `);
+            },
+
+            saveExpense(e) {
+                e.preventDefault();
+                const date = document.getElementById('ex-date').value;
+                const typeInput = document.querySelector('input[name="ex-cost-type"]:checked');
+                const costType = typeInput ? typeInput.value : 'fixo';
+
+                this.data.expenses.push({
+                    id: 'ex-' + Date.now(),
+                    date,
+                    month: date.slice(0, 7),
+                    costType,
+                    category: document.getElementById('ex-cat').value,
+                    description: document.getElementById('ex-desc').value.trim(),
+                    amount: parseFloat(document.getElementById('ex-amount').value)
+                });
+                this.saveData();
+                this.closeModal();
+                this.showToast(costType === 'variavel' ? 'Custo variável registrado!' : 'Custo fixo registrado!');
+                this.render();
+            },
+
+            deleteExpense(id) {
+                this.data.expenses = this.data.expenses.filter(e => e.id !== id);
+                this.saveData();
+                this.showToast('Despesa removida.');
+                this.render();
+            },
+
+            // ==========================================
+            // 5. CATÁLOGO DE SERVIÇOS E PREÇOS
+            // ==========================================
+            renderServicos() {
+                return `
+                    <button onclick="app.openNewServiceModal()" 
+                        class="w-full py-3.5 px-4 rounded-2xl bg-ios-blue text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        Cadastrar Novo Tipo de Lavagem / Serviço
+                    </button>
+
+                    <div class="space-y-2.5">
+                        ${this.data.services.map(srv => `
+                            <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-sm">${srv.name}</h3>
+                                    <p class="text-sm font-extrabold text-ios-green mt-0.5">${this.formatCurrency(srv.price)}</p>
+                                </div>
+                                <button onclick="app.deleteService('${srv.id}')" class="p-2 rounded-xl bg-gray-50 dark:bg-ios-elevatedDark text-gray-400 hover:text-ios-red">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            },
+
+            openNewServiceModal() {
+                this.openModal('Novo Serviço / Lavagem', `
+                    <form onsubmit="app.saveService(event)" class="space-y-3">
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Nome do Serviço *</label>
+                            <input type="text" id="srv-name" required placeholder="Ex: Lavagem SUV + Cera" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-gray-500 uppercase">Preço Cobrado (R$) *</label>
+                            <input type="number" step="0.01" id="srv-price" required placeholder="0,00" class="w-full mt-1 p-3 rounded-xl bg-gray-100 dark:bg-ios-elevatedDark border-0 text-sm font-bold">
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-ios-blue text-white font-bold text-sm mt-2">Salvar Serviço</button>
+                    </form>
+                `);
+            },
+
+            saveService(e) {
+                e.preventDefault();
+                this.data.services.push({
+                    id: 'srv-' + Date.now(),
+                    name: document.getElementById('srv-name').value.trim(),
+                    price: parseFloat(document.getElementById('srv-price').value)
+                });
+                this.saveData();
+                this.closeModal();
+                this.showToast('Serviço adicionado à tabela!');
+                this.render();
+            },
+
+            deleteService(id) {
+                if (this.data.services.length <= 1) {
+                    this.showToast('Mantenha pelo menos 1 serviço cadastrado.', 'error');
+                    return;
+                }
+                this.data.services = this.data.services.filter(s => s.id !== id);
+                this.selectedServicesForQuickWash = [];
+                this.saveData();
+                this.showToast('Serviço removido.');
+                this.render();
+            },
+
+            // ==========================================
+            // 6. ÁREA ADMIN (MÉTRICAS & FATURAMENTO)
+            // ==========================================
+            renderAdmin() {
+                const today = new Date().toISOString().slice(0, 10);
+
+                // Contadores de Carros (Dia, Semana, Mês)
+                const dayAvulso = this.data.washes.filter(w => w.date === today);
+                const weekAvulso = this.data.washes.filter(w => this.isDateInCurrentWeek(w.date));
+                const monthAvulso = this.data.washes.filter(w => w.month === this.selectedMonth);
+
+                let dayMensal = [];
+                let weekMensal = [];
+                let monthMensal = [];
+
+                this.data.monthlyClients.forEach(mc => {
+                    const entries = mc.entries || [];
+                    dayMensal.push(...entries.filter(e => e.date === today));
+                    weekMensal.push(...entries.filter(e => this.isDateInCurrentWeek(e.date)));
+                    monthMensal.push(...entries.filter(e => e.month === this.selectedMonth));
+                });
+
+                const countDay = dayAvulso.length + dayMensal.length;
+                const countWeek = weekAvulso.length + weekMensal.length;
+                const countMonth = monthAvulso.length + monthMensal.length;
+
+                // Faturamento Semanal
+                const weekAvulsoRev = weekAvulso.reduce((s, w) => s + w.total, 0);
+                const weekMensalRev = weekMensal.reduce((s, e) => s + e.total, 0);
+                const weekTotalRev = weekAvulsoRev + weekMensalRev;
+
+                // Faturamento Mensal
+                const monthAvulsoRev = monthAvulso.reduce((s, w) => s + w.total, 0);
+                const monthMensalRev = monthMensal.reduce((s, e) => s + e.total, 0);
+                const monthTotalRev = monthAvulsoRev + monthMensalRev;
+
+                // Despesas & Lucro Mensal
+                const staffCosts = this.data.staffPayments
+                    .filter(p => p.month === this.selectedMonth)
+                    .reduce((acc, p) => acc + p.amount, 0);
+
+                const monthExpensesList = this.data.expenses.filter(e => e.month === this.selectedMonth);
+                const fixedCosts = monthExpensesList
+                    .filter(e => (e.costType || 'fixo') === 'fixo')
+                    .reduce((acc, e) => acc + e.amount, 0);
+                const variableCosts = monthExpensesList
+                    .filter(e => e.costType === 'variavel')
+                    .reduce((acc, e) => acc + e.amount, 0);
+
+                const totalExpenses = staffCosts + fixedCosts + variableCosts;
+                const netProfit = monthTotalRev - totalExpenses;
+
+                return `
+                    <!-- Contadores de Volume de Carros (Dia, Semana, Mês) -->
+                    <section class="space-y-2">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Volume de Carros Lavados</h3>
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 text-center">
+                                <span class="text-[11px] font-bold text-gray-400 uppercase block">Hoje</span>
+                                <p class="text-2xl font-extrabold text-ios-blue mt-1">${countDay}</p>
+                                <span class="text-[10px] text-gray-400">carros</span>
+                            </div>
+                            <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 text-center">
+                                <span class="text-[11px] font-bold text-gray-400 uppercase block">Semana</span>
+                                <p class="text-2xl font-extrabold text-ios-purple mt-1">${countWeek}</p>
+                                <span class="text-[10px] text-gray-400">carros</span>
+                            </div>
+                            <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 text-center">
+                                <span class="text-[11px] font-bold text-gray-400 uppercase block">${this.getMonthLabel(this.selectedMonth)}</span>
+                                <p class="text-2xl font-extrabold text-gray-900 dark:text-white mt-1">${countMonth}</p>
+                                <span class="text-[10px] text-gray-400">carros</span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Faturamento Semanal & Mensal -->
+                    <section class="space-y-2.5">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Faturamento Bruto</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                                <div class="flex items-center justify-between text-ios-blue mb-1">
+                                    <span class="text-xs font-bold uppercase">Faturamento Semanal</span>
+                                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                                </div>
+                                <p class="text-2xl font-extrabold tracking-tight">${this.formatCurrency(weekTotalRev)}</p>
+                                <p class="text-[11px] text-gray-500 mt-1">Avulso: ${this.formatCurrency(weekAvulsoRev)} • Mensal: ${this.formatCurrency(weekMensalRev)}</p>
+                            </div>
+
+                            <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800">
+                                <div class="flex items-center justify-between text-ios-green mb-1">
+                                    <span class="text-xs font-bold uppercase">Faturamento Mensal</span>
+                                    <i data-lucide="trending-up" class="w-4 h-4"></i>
+                                </div>
+                                <p class="text-2xl font-extrabold tracking-tight">${this.formatCurrency(monthTotalRev)}</p>
+                                <p class="text-[11px] text-gray-500 mt-1">Avulso: ${this.formatCurrency(monthAvulsoRev)} • Mensal: ${this.formatCurrency(monthMensalRev)}</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Custos & Resultado Líquido do Mês -->
+                    <section class="space-y-2.5">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Balanço Mensal (${this.getMonthLabel(this.selectedMonth)})</h3>
+                        <div class="bg-white dark:bg-ios-cardDark p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase text-ios-red">Despesas & Equipe</span>
+                                <p class="text-xl font-extrabold text-ios-red mt-0.5">- ${this.formatCurrency(totalExpenses)}</p>
+                                <p class="text-[11px] text-gray-500 mt-0.5">Equipe: ${this.formatCurrency(staffCosts)} • Fixo: ${this.formatCurrency(fixedCosts)} • Variável: ${this.formatCurrency(variableCosts)}</p>
+                            </div>
+                            <div class="p-3 rounded-2xl bg-red-50 dark:bg-red-950/30 text-ios-red">
+                                <i data-lucide="trending-down" class="w-6 h-6"></i>
+                            </div>
+                        </div>
+
+                        <div class="bg-gradient-to-r from-emerald-600 to-ios-green text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-semibold uppercase opacity-90">Lucro Líquido (${this.getMonthLabel(this.selectedMonth)})</p>
+                                <p class="text-2xl font-extrabold mt-0.5">${this.formatCurrency(netProfit)}</p>
+                            </div>
+                            <div class="bg-white/20 p-3 rounded-2xl">
+                                <i data-lucide="wallet" class="w-6 h-6"></i>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Histórico Completo de Lavagens Avulsas do Mês -->
+                    <section class="space-y-2.5 pt-1">
+                        <h3 class="text-xs font-bold text-gray-500 uppercase px-1">Todas as Lavagens Avulsas do Mês (${monthAvulso.length})</h3>
+                        ${monthAvulso.length === 0 ? `
+                            <div class="bg-white dark:bg-ios-cardDark p-6 rounded-2xl text-center text-gray-400 text-sm">
+                                Nenhuma lavagem avulsa registrada neste mês.
+                            </div>
+                        ` : [...monthAvulso].reverse().map(w => `
+                            <div class="bg-white dark:bg-ios-cardDark p-3.5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-bold text-sm">${w.clientNote || 'Cliente Avulso'}</span>
+                                        ${w.plate ? `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-ios-elevatedDark text-gray-600 dark:text-gray-300">${w.plate}</span>` : ''}
+                                        ${w.isPromo ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-ios-orange">Promocional</span>` : ''}
+                                    </div>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">${w.services.map(s => s.name).join(' + ')}</p>
+                                    <p class="text-[11px] text-gray-400">${this.formatDateBR(w.date)}</p>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="font-extrabold text-ios-green text-sm">${this.formatCurrency(w.total)}</span>
+                                    <button onclick="app.deleteWash('${w.id}')" class="p-2 text-gray-400 hover:text-ios-red">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </section>
+                `;
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
